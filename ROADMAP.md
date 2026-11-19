@@ -17,6 +17,7 @@
 
 - [x] Interactive graphs with sliders, and "adjust the graph" exercises
 - [x] AC Circuit Lab: randomized phasor circuits with worked solutions
+- [x] Ranks (Freshman to Legend) and XP boosts (2× XP for 15 minutes, earned by the daily goal and rank-ups)
 
 ## Later
 

@@ -5,6 +5,7 @@ import '../content/content_repository.dart';
 import '../models/content.dart';
 import '../state/progress_store.dart';
 import '../ui/theme.dart';
+import 'rewards.dart';
 
 IconData subjectIcon(String name) => switch (name) {
       'bolt' => Icons.bolt_rounded,
@@ -64,27 +65,38 @@ class StatsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<ProgressStore>();
-    final streak = store.streak;
-    final doneToday = store.todayXp > 0;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _Counter(
-          icon: Icons.local_fire_department_rounded,
-          color: doneToday ? AppColors.orange : AppColors.greyDark,
-          value: '$streak',
-          tooltip: '$streak day streak',
-        ),
-        const SizedBox(width: 14),
-        _Counter(
-          icon: Icons.bolt_rounded,
-          color: AppColors.gold,
-          value: '${store.xp}',
-          tooltip: '${store.xp} XP total',
-        ),
-      ],
-    );
+    return BoostTicker(builder: (context, store) {
+      final streak = store.streak;
+      final doneToday = store.todayXp > 0;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (store.boostActive) ...[
+            _Counter(
+              icon: Icons.rocket_launch_rounded,
+              color: AppColors.darken(boostColor, 0.1),
+              value: '${ProgressStore.boostMultiplier}×',
+              tooltip: '${ProgressStore.boostMultiplier}× XP boost · '
+                  '${formatCountdown(store.boostRemaining)} left',
+            ),
+            const SizedBox(width: 14),
+          ],
+          _Counter(
+            icon: Icons.local_fire_department_rounded,
+            color: doneToday ? AppColors.orange : AppColors.greyDark,
+            value: '$streak',
+            tooltip: '$streak day streak',
+          ),
+          const SizedBox(width: 14),
+          _Counter(
+            icon: Icons.bolt_rounded,
+            color: AppColors.gold,
+            value: '${store.xp}',
+            tooltip: '${store.xp} XP total · ${store.rank.title}',
+          ),
+        ],
+      );
+    });
   }
 }
 

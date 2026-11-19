@@ -9,6 +9,7 @@ import '../state/progress_store.dart';
 import '../ui/theme.dart';
 import '../widgets/chunky_button.dart';
 import 'common.dart';
+import 'rewards.dart';
 import 'subject_screen.dart';
 
 /// Home tab: choose a level, see daily progress and pick a subject.
@@ -33,6 +34,10 @@ class LearnTab extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           _DailyGoalCard(xp: store.todayXp, goal: store.dailyGoal),
+          if (store.boosts > 0 || store.boostActive) ...[
+            const SizedBox(height: 12),
+            const BoostCard(),
+          ],
           if (next != null) ...[
             const SizedBox(height: 12),
             _ContinueCard(subject: next.$1, lesson: next.$2),

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/rank.dart';
+
 /// Result of a single finished lesson for a lesson.
 class LessonRecord {
   LessonRecord({
@@ -96,6 +98,34 @@ class ExamRecord {
       );
 }
 
+/// What a finished lesson, practice session or exam earned.
+class XpGain {
+  const XpGain({
+    required this.base,
+    required this.total,
+    this.newRank,
+    this.goalBoost = false,
+    this.boostsEarned = 0,
+  });
+
+  /// XP before any boost.
+  final int base;
+
+  /// XP actually added (doubled when a boost was running).
+  final int total;
+
+  /// The new rank, if this gain moved the user up.
+  final Rank? newRank;
+
+  /// Whether this gain reached the daily goal and earned a boost for it.
+  final bool goalBoost;
+
+  /// XP boosts earned (daily goal and rank-ups).
+  final int boostsEarned;
+
+  bool get boosted => total > base;
+}
+
 String dayKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -125,6 +155,10 @@ class ProgressStore extends ChangeNotifier {
   /// last box masters the item.
   static const reviewIntervals = [1, 3, 7, 16, 35];
 
+  /// An XP boost multiplies XP by this for [boostDuration].
+  static const boostMultiplier = 2;
+  static const boostDuration = Duration(minutes: 15);
+
   final SharedPreferences _prefs;
   final DateTime Function() _clock;
 
@@ -140,6 +174,10 @@ class ProgressStore extends ChangeNotifier {
   int _mastered = 0;
   bool _reminderEnabled = false;
   int _reminderMinutes = 19 * 60;
+  int _boosts = 0;
+  DateTime? _boostUntil;
+  String? _goalBoostDay;
+  int _rankRewarded = 0;
 
   static Future<ProgressStore> load() async =>
       ProgressStore(await SharedPreferences.getInstance());
@@ -153,6 +191,11 @@ class ProgressStore extends ChangeNotifier {
     _mastered = (j['mastered'] ?? 0) as int;
     _reminderEnabled = (j['remind'] ?? false) as bool;
     _reminderMinutes = (j['remindAt'] ?? 19 * 60) as int;
+    _boosts = (j['boosts'] ?? 0) as int;
+    _boostUntil = j['boostUntil'] == null ? null : DateTime.parse(j['boostUntil'] as String);
+    _goalBoostDay = j['goalBoost'] as String?;
+    // Saves from before ranks existed: no boosts for ranks already passed.
+    _rankRewarded = (j['rankRewarded'] ?? rankFor(_xp).level) as int;
     (j['lessons'] as Map<String, dynamic>? ?? {}).forEach((k, v) {
       _lessons[k] = LessonRecord.fromJson(v as Map<String, dynamic>);
     });
@@ -176,6 +219,10 @@ class ProgressStore extends ChangeNotifier {
         'mastered': _mastered,
         'remind': _reminderEnabled,
         'remindAt': _reminderMinutes,
+        'boosts': _boosts,
+        'boostUntil': _boostUntil?.toIso8601String(),
+        'goalBoost': _goalBoostDay,
+        'rankRewarded': _rankRewarded,
         'lessons': _lessons.map((k, v) => MapEntry(k, v.toJson())),
         'mistakes': _reviews.map((k, v) => MapEntry(k, v.toJson())),
         'days': _xpByDay,
@@ -206,6 +253,16 @@ class ProgressStore extends ChangeNotifier {
   int get reminderMinutes => _reminderMinutes;
 
   int get todayXp => _xpByDay[dayKey(_clock())] ?? 0;
+
+  Rank get rank => rankFor(_xp);
+
+  /// Saved XP boosts, ready to start.
+  int get boosts => _boosts;
+
+  bool get boostActive => _boostUntil != null && _boostUntil!.isAfter(_clock());
+
+  /// Time left on the running boost (zero when none runs).
+  Duration get boostRemaining => boostActive ? _boostUntil!.difference(_clock()) : Duration.zero;
 
   LessonRecord? lesson(String id) => _lessons[id];
   bool isCompleted(String lessonId) => _lessons.containsKey(lessonId);
@@ -330,8 +387,9 @@ class ProgressStore extends ChangeNotifier {
     _changed();
   }
 
-  /// Records a finished lesson and awards XP. Returns the XP earned.
-  int completeLesson(String lessonId, {required double accuracy, required int questions}) {
+  /// Records a finished lesson and awards XP (see [awardXp]).
+  XpGain completeLesson(String lessonId,
+      {required double accuracy, required int questions, DateTime? started}) {
     final prev = _lessons[lessonId];
     final earned = xpFor(accuracy: accuracy, questions: questions, repeat: prev != null);
     _lessons[lessonId] = LessonRecord(
@@ -339,8 +397,7 @@ class ProgressStore extends ChangeNotifier {
       bestAccuracy: prev == null ? accuracy : (accuracy > prev.bestAccuracy ? accuracy : prev.bestAccuracy),
       lastCompleted: _clock(),
     );
-    addXp(earned);
-    return earned;
+    return awardXp(earned, started: started);
   }
 
   void addExam(ExamRecord exam) {
@@ -348,11 +405,53 @@ class ProgressStore extends ChangeNotifier {
     _changed();
   }
 
-  void addXp(int amount) {
-    _xp += amount;
-    final k = dayKey(_clock());
-    _xpByDay[k] = (_xpByDay[k] ?? 0) + amount;
+  /// Adds [base] XP. It is doubled when a boost ran at any moment since
+  /// [started] (the start of the lesson or exam), so a lesson begun just
+  /// before a boost ends still counts. Reaching the daily goal (once a day)
+  /// and every rank-up earn a new boost.
+  XpGain awardXp(int base, {DateTime? started}) {
+    final now = _clock();
+    final from = started != null && started.isBefore(now) ? started : now;
+    final boosted = _boostUntil != null && _boostUntil!.isAfter(from);
+    final total = boosted ? base * boostMultiplier : base;
+    final oldRank = rank;
+    final k = dayKey(now);
+    final before = _xpByDay[k] ?? 0;
+    _xp += total;
+    _xpByDay[k] = before + total;
+
+    var earned = 0;
+    final goalBoost = before < _dailyGoal && before + total >= _dailyGoal && _goalBoostDay != k;
+    if (goalBoost) {
+      _goalBoostDay = k;
+      earned++;
+    }
+    final newRank = rank;
+    if (newRank.level > _rankRewarded) {
+      earned += newRank.level - _rankRewarded;
+      _rankRewarded = newRank.level;
+    }
+    _boosts += earned;
     _changed();
+    return XpGain(
+      base: base,
+      total: total,
+      newRank: newRank.level > oldRank.level ? newRank : null,
+      goalBoost: goalBoost,
+      boostsEarned: earned,
+    );
+  }
+
+  /// Starts a saved boost: [boostMultiplier]× XP for [boostDuration]. Started
+  /// while another one runs, it adds its time on top. Returns false when no
+  /// boost is saved.
+  bool startBoost() {
+    if (_boosts == 0) return false;
+    final now = _clock();
+    _boostUntil = (boostActive ? _boostUntil! : now).add(boostDuration);
+    _boosts--;
+    _changed();
+    return true;
   }
 
   /// XP for a finished lesson: 10 base, +5 for a perfect lesson, +1 per
@@ -374,6 +473,10 @@ class ProgressStore extends ChangeNotifier {
     _questionsCorrect = 0;
     _mastered = 0;
     _lastLevelId = null;
+    _boosts = 0;
+    _boostUntil = null;
+    _goalBoostDay = null;
+    _rankRewarded = 0;
     _changed();
   }
 

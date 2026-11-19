@@ -9,6 +9,7 @@ import '../state/progress_store.dart';
 import '../state/reminder_service.dart';
 import '../ui/theme.dart';
 import 'common.dart';
+import 'rewards.dart';
 
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
@@ -26,6 +27,10 @@ class ProfileTab extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const RankCard(),
+          const SizedBox(height: 12),
+          const BoostCard(alwaysShow: true),
+          const SizedBox(height: 20),
           Text('Statistics', style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           GridView.count(

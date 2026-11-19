@@ -11,6 +11,7 @@ import '../lesson/lesson_session.dart';
 import '../lesson/worked_solution_screen.dart';
 import '../models/content.dart';
 import '../screens/common.dart';
+import '../screens/rewards.dart';
 import '../state/progress_store.dart';
 import '../ui/theme.dart';
 import '../widgets/chunky_button.dart';
@@ -219,13 +220,15 @@ class _ExamScreenState extends State<ExamScreen> {
       total: exam.questions.length,
       seconds: seconds,
     ));
-    final xp = ProgressStore.xpFor(
-      accuracy: exam.correctCount / exam.questions.length,
-      questions: exam.questions.length,
+    final gain = store.awardXp(
+      ProgressStore.xpFor(
+        accuracy: exam.correctCount / exam.questions.length,
+        questions: exam.questions.length,
+      ),
+      started: exam.started,
     );
-    store.addXp(xp);
     Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => ExamResultScreen(exam: exam, xp: xp, seconds: seconds),
+      builder: (_) => ExamResultScreen(exam: exam, gain: gain, seconds: seconds),
     ));
   }
 
@@ -360,10 +363,10 @@ class _ExamScreenState extends State<ExamScreen> {
 // ---------------------------------------------------------------------------
 
 class ExamResultScreen extends StatelessWidget {
-  const ExamResultScreen({super.key, required this.exam, required this.xp, required this.seconds});
+  const ExamResultScreen({super.key, required this.exam, required this.gain, required this.seconds});
 
   final ExamSession exam;
-  final int xp;
+  final XpGain gain;
   final int seconds;
 
   @override
@@ -424,10 +427,14 @@ class ExamResultScreen extends StatelessWidget {
           Text(verdict, textAlign: TextAlign.center, style: context.text.titleMedium),
           const SizedBox(height: 4),
           Text(
-            '${seconds ~/ 60} min ${seconds % 60} s · +$xp XP',
+            '${seconds ~/ 60} min ${seconds % 60} s · +${gain.total} XP',
             textAlign: TextAlign.center,
             style: context.text.bodyMedium?.copyWith(color: AppColors.greyDark),
           ),
+          if (gain.boosted || gain.newRank != null || gain.boostsEarned > 0) ...[
+            const SizedBox(height: 12),
+            XpGainSummary(gain),
+          ],
           const SizedBox(height: 20),
           Text('Per unit', style: context.text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),

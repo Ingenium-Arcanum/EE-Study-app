@@ -23,7 +23,8 @@ A Duolingo-style study app for first- to third-year Electrical Engineering stude
   - Neamen, *Semiconductor Physics and Devices* (Semiconductor Devices)
   - Cover & Thomas, *Elements of Information Theory*; Lin & Costello, *Error Control Coding* (Information Theory & Coding)
 - **No hearts.** Wrong answers come back later in the lesson with new numbers, and go to a review list until you answer them correctly twice.
-- **Progress saved on the device.** XP, daily goal, streak, completed lessons and the review list are stored locally.
+- **Ranks and XP boosts.** Climb 12 ranks from Freshman to Legend as your XP grows. Reaching your daily goal or ranking up earns an XP boost: 15 minutes of double XP, started whenever you like.
+- **Progress saved on the device.** XP, rank, boosts, daily goal, streak, completed lessons and the review list are stored locally.
 
 ## Install on Android
 
@@ -76,7 +77,7 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the
 lib/
   main.dart                    app entry, bottom navigation
   content/                     loads assets/content
-  models/                      levels, subjects, units, lessons, steps, circuits
+  models/                      levels, subjects, units, lessons, steps, circuits, ranks
   engine/
     expression.dart            expression evaluator for random parameters
     units.dart                 SI-prefix formatting and parsing
@@ -84,6 +85,6 @@ lib/
     circuit_solver.dart        DC circuit solver (MNA) for solved circuits
   lesson/                      lesson session, lesson screen, exercise widgets
   screens/                     learn, subject path, study material, practice, profile
-  state/progress_store.dart    locally saved progress (XP, streak, review list)
+  state/progress_store.dart    locally saved progress (XP, boosts, streak, review list)
   widgets/                     circuit diagram renderer, LaTeX text, buttons
 ```

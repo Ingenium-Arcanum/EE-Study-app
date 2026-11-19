@@ -84,19 +84,22 @@ class _LessonScreenState extends State<LessonScreen> {
 
   void _finish() {
     final store = context.read<ProgressStore>();
-    final int xp;
+    final XpGain gain;
     if (session.lesson != null) {
-      xp = store.completeLesson(
+      gain = store.completeLesson(
         session.lesson!.id,
         accuracy: session.accuracy,
         questions: session.totalQuestions,
+        started: session.started,
       );
     } else {
-      xp = ProgressStore.xpFor(accuracy: session.accuracy, questions: session.totalQuestions);
-      store.addXp(xp);
+      gain = store.awardXp(
+        ProgressStore.xpFor(accuracy: session.accuracy, questions: session.totalQuestions),
+        started: session.started,
+      );
     }
     Navigator.of(context).pushReplacement(MaterialPageRoute(
-      builder: (_) => LessonCompleteScreen(session: session, xpEarned: xp),
+      builder: (_) => LessonCompleteScreen(session: session, gain: gain),
     ));
   }
 
