@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../content/content_repository.dart';
 import '../lesson/lesson_screen.dart';
 import '../lesson/lesson_session.dart';
+import '../lis/lis.dart';
 import '../models/content.dart';
 import '../state/progress_store.dart';
 import '../ui/theme.dart';
@@ -33,6 +34,8 @@ class LearnTab extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          const LisHomeCard(),
+          const SizedBox(height: 12),
           _DailyGoalCard(xp: store.todayXp, goal: store.dailyGoal),
           if (store.boosts > 0 || store.boostActive) ...[
             const SizedBox(height: 12),

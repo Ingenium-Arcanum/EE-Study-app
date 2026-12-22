@@ -47,6 +47,9 @@ void main() {
 
     // Open the first subject's path.
     final subject = repo.subjectsFor(repo.levels.first).first;
+    // The list builds its cards as they come near the screen.
+    await tester.dragUntilVisible(
+        find.text(subject.title), find.byType(ListView).first, const Offset(0, -200));
     await tester.ensureVisible(find.text(subject.title).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(subject.title).first);

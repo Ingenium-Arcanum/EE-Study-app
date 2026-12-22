@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../engine/step_instance.dart';
+import '../lis/lis.dart';
 import '../models/content.dart';
 import '../state/progress_store.dart';
 import '../ui/theme.dart';
@@ -45,6 +46,12 @@ class _LessonScreenState extends State<LessonScreen> {
   static const _encourage = ['Not quite', 'Almost…', 'Incorrect', 'Keep going'];
   late String _feedbackTitle;
 
+  /// Lis's reaction to the checked answer; null while a question is open.
+  LisSays? _lis;
+
+  /// First-try correct answers in a row.
+  int _run = 0;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +62,9 @@ class _LessonScreenState extends State<LessonScreen> {
 
   void _check() {
     final ok = _controller.check();
+    final firstTry = session.isFirstTry(session.current!);
+    if (firstTry) _run = ok ? _run + 1 : 0;
+    _lis = lisAnswer(correct: ok, firstTry: firstTry, run: _run);
     ok ? HapticFeedback.mediumImpact() : HapticFeedback.heavyImpact();
     _feedbackTitle = ok
         ? _praise[_random.nextInt(_praise.length)]
@@ -78,6 +88,7 @@ class _LessonScreenState extends State<LessonScreen> {
       _controller.dispose();
       _controller = ExerciseController()..addListener(_onController);
       _showHint = false;
+      _lis = null;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -139,7 +150,12 @@ class _LessonScreenState extends State<LessonScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              _TopBar(progress: session.progress, onClose: _confirmQuit, color: widget.accent),
+              _TopBar(
+                progress: session.progress,
+                onClose: _confirmQuit,
+                color: widget.accent,
+                mood: _lis?.mood ?? LisMood.idle,
+              ),
               Expanded(
                 child: SingleChildScrollView(
                   controller: _scroll,
@@ -261,6 +277,7 @@ class _LessonScreenState extends State<LessonScreen> {
     return _FeedbackPanel(
       correct: ok,
       title: _feedbackTitle,
+      lisLine: _lis?.line,
       correctAnswer: ok ? null : _controller.correctAnswerText,
       explanation: step.explanation,
       onContinue: _continue,
@@ -277,11 +294,19 @@ class _LessonScreenState extends State<LessonScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.progress, required this.onClose, required this.color});
+  const _TopBar({
+    required this.progress,
+    required this.onClose,
+    required this.color,
+    required this.mood,
+  });
 
   final double progress;
   final VoidCallback onClose;
   final Color color;
+
+  /// What Lis, at the end of the bar, makes of the last answer.
+  final LisMood mood;
 
   @override
   Widget build(BuildContext context) {
@@ -327,6 +352,9 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(width: 12),
+          // He watches the question from the end of the progress bar.
+          Lis(mood: mood, lookX: -1, lookY: 1),
         ],
       ),
     );
@@ -356,6 +384,7 @@ class _FeedbackPanel extends StatelessWidget {
     required this.explanation,
     required this.onContinue,
     this.onWorkedSolution,
+    this.lisLine,
   });
 
   final bool correct;
@@ -364,6 +393,9 @@ class _FeedbackPanel extends StatelessWidget {
   final String? explanation;
   final VoidCallback onContinue;
   final VoidCallback? onWorkedSolution;
+
+  /// A line from Lis about this answer, when he has one.
+  final String? lisLine;
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +427,11 @@ class _FeedbackPanel extends StatelessWidget {
                   style: context.text.titleLarge
                       ?.copyWith(color: context.isDark ? color : fg, fontWeight: FontWeight.w800)),
             ]),
+            if (lisLine != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LisCaption(lisLine!, style: style?.copyWith(fontWeight: FontWeight.w700)),
+              ),
             if (correctAnswer != null || explanation != null)
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.3),

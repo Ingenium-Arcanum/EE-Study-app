@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../lis/lis.dart';
 import '../screens/rewards.dart';
 import '../state/progress_store.dart';
 import '../ui/theme.dart';
@@ -26,6 +27,14 @@ class LessonCompleteScreen extends StatelessWidget {
       SessionKind.review => 'Review complete!',
       SessionKind.practice => 'Practice complete!',
     };
+    final lis = lisSessionDone(
+      kind: session.kind,
+      accuracy: session.accuracy,
+      questions: session.totalQuestions,
+      mistakes: session.mistakes,
+      gain: gain,
+      streak: store.streak,
+    );
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -65,6 +74,7 @@ class LessonCompleteScreen extends StatelessWidget {
                         )),
                     const SizedBox(height: 6),
                     Text(session.title, style: context.text.titleMedium, textAlign: TextAlign.center),
+                    LisLine(lis),
                     const SizedBox(height: 28),
                     Row(
                       children: [

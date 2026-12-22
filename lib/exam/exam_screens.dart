@@ -9,6 +9,7 @@ import '../lesson/exercises.dart';
 import '../lesson/lesson_screen.dart';
 import '../lesson/lesson_session.dart';
 import '../lesson/worked_solution_screen.dart';
+import '../lis/lis.dart';
 import '../models/content.dart';
 import '../screens/common.dart';
 import '../screens/rewards.dart';
@@ -425,6 +426,7 @@ class ExamResultScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(verdict, textAlign: TextAlign.center, style: context.text.titleMedium),
+          LisLine(lisExamDone(pct / 100)),
           const SizedBox(height: 4),
           Text(
             '${seconds ~/ 60} min ${seconds % 60} s · +${gain.total} XP',
